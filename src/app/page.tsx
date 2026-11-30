@@ -111,9 +111,21 @@ export default function HomePage() {
           </div>
 
           {/* Quick Nav */}
-          <div className="flex justify-center gap-4 mt-6 animate-fade-in">
+          <div className="flex flex-wrap justify-center gap-4 mt-6 animate-fade-in">
             <Link href="/leaderboard" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
               {t.publicLeaderboard}
+            </Link>
+            <span className="text-navy-600">•</span>
+            <Link href="/events" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
+              Wydarzenia
+            </Link>
+            <span className="text-navy-600">•</span>
+            <Link href="/leagues" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
+              Ligi
+            </Link>
+            <span className="text-navy-600">•</span>
+            <Link href="/bookings" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
+              Korty
             </Link>
             <span className="text-navy-600">•</span>
             <Link href="/gallery" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">

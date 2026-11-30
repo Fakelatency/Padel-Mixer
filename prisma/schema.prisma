@@ -23,6 +23,9 @@ model user {
   accounts    account[]
   tournaments tournament[]
   photos      Photo[]
+  memberships ClubMember[]
+  registrations EventRegistration[]
+  bookings    CourtBooking[]
 }
 
 model session {
@@ -64,10 +67,52 @@ model verification {
   updatedAt  DateTime @updatedAt
 }
 
+// ─── Multi-Tenant & Club Models ─────────────────
+
+model Club {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  logoUrl         String?
+  signetUrl       String?
+  primaryColor    String   @default("#0a1929")
+  accentColor     String   @default("#f5c518")
+  plan            String   @default("pro") // starter | pro | pro_payments | dedicated
+  klubyOrgSlug    String?  // e.g. "baza-padel-club"
+  paymentsEnabled Boolean  @default(false)
+  bookingsEnabled Boolean  @default(false)
+  paymentProvider String?  // "stripe" | "payu"
+  stripeAccountId String?
+  payuPosId       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  members     ClubMember[]
+  tournaments tournament[]
+  photos      Photo[]
+  events      ClubEvent[]
+  leagues     League[]
+  courts      Court[]
+}
+
+model ClubMember {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("player") // "owner" | "admin" | "player"
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+}
+
 // ─── App Models ─────────────────────────────────
 
 model tournament {
   id         String   @id @default(cuid())
+  clubId     String?
+  club       Club?    @relation(fields: [clubId], references: [id], onDelete: SetNull)
   userId     String?
   user       user?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
@@ -82,6 +127,8 @@ model tournament {
 
 model Photo {
   id           String      @id @default(cuid())
+  clubId       String?
+  club         Club?       @relation(fields: [clubId], references: [id], onDelete: SetNull)
   filename     String
   originalName String
   path         String      // relative path in uploads/
@@ -93,4 +140,150 @@ model Photo {
   uploadedBy   String?
   user         user?       @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
   createdAt    DateTime    @default(now())
+}
+
+// ─── Events & kluby.org Sync ────────────────────
+
+model ClubEvent {
+  id              String              @id @default(cuid())
+  clubId          String
+  club            Club                @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  type            String              @default("tournament") // tournament | americano | training | open_day
+  startsAt        DateTime
+  endsAt          DateTime?
+  maxParticipants Int                 @default(16)
+  entryFee        Float               @default(0)
+  status          String              @default("open") // open | full | closed | converted
+  tournamentId    String?             // linked Tournament when converted
+  externalSource  String?             // "kluby_org" | "ics" | null
+  externalId      String?             // unique ID from external source
+  externalUrl     String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  registrations   EventRegistration[]
+
+  @@unique([clubId, externalSource, externalId])
+}
+
+model EventRegistration {
+  id                String    @id @default(cuid())
+  eventId           String
+  event             ClubEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              user?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  playerName        String
+  playerEmail       String?
+  playerPhone       String?
+  status            String    @default("confirmed") // confirmed | waitlist | cancelled
+  paymentStatus     String    @default("unpaid")    // unpaid | paid_club | paid_online
+  paymentProvider   String?   // stripe | payu
+  externalPaymentId String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+// ─── Leagues Module ─────────────────────────────
+
+model League {
+  id          String           @id @default(cuid())
+  clubId      String
+  club        Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  name        String
+  season      String           // e.g. "Wiosna 2026"
+  status      String           @default("active") // draft | active | finished
+  winPoints   Int              @default(3)
+  drawPoints  Int              @default(1)
+  lossPoints  Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  divisions   LeagueDivision[]
+}
+
+model LeagueDivision {
+  id             String        @id @default(cuid())
+  leagueId       String
+  league         League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  name           String        // e.g. "Dywizja A"
+  order          Int           @default(1)
+  promoteCount   Int           @default(2)
+  relegateCount  Int           @default(2)
+  teams          LeagueTeam[]
+  matches        LeagueMatch[]
+}
+
+model LeagueTeam {
+  id          String         @id @default(cuid())
+  divisionId  String
+  division    LeagueDivision @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  name        String
+  player1Name String
+  player2Name String?
+  points      Int            @default(0)
+  played      Int            @default(0)
+  won         Int            @default(0)
+  lost        Int            @default(0)
+  setsWon     Int            @default(0)
+  setsLost    Int            @default(0)
+  gamesWon    Int            @default(0)
+  gamesLost   Int            @default(0)
+  homeMatches LeagueMatch[]  @relation("HomeTeam")
+  awayMatches LeagueMatch[]  @relation("AwayTeam")
+}
+
+model LeagueMatch {
+  id          String         @id @default(cuid())
+  divisionId  String
+  division    LeagueDivision @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  round       Int            @default(1)
+  homeTeamId  String
+  homeTeam    LeagueTeam     @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeamId  String
+  awayTeam    LeagueTeam     @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
+  scoreText   String?        // e.g. "6:4, 3:6, 10:7"
+  homeSets    Int?
+  awaySets    Int?
+  homeGames   Int?
+  awayGames   Int?
+  winnerId    String?
+  status      String         @default("scheduled") // scheduled | completed
+  scheduledAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+// ─── Courts & Bookings Module ───────────────────
+
+model Court {
+  id          String         @id @default(cuid())
+  clubId      String
+  club        Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  name        String         // e.g. "Kort 1 (Mondo)"
+  surface     String         @default("Mondo")
+  isIndoor    Boolean        @default(true)
+  priceDay    Float          @default(70)  // PLN/h before 15:00
+  pricePeak   Float          @default(140) // PLN/h 15:00-24:00
+  priceWeekend Float         @default(100) // PLN/h Sat-Sun
+  isActive    Boolean        @default(true)
+  bookings    CourtBooking[]
+}
+
+model CourtBooking {
+  id                String   @id @default(cuid())
+  courtId           String
+  court             Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              user?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  playerName        String
+  playerEmail       String?
+  startsAt          DateTime
+  endsAt            DateTime
+  pricePln          Float
+  status            String   @default("confirmed") // confirmed | cancelled | blocked
+  paymentStatus     String   @default("unpaid")    // unpaid | paid_club | paid_online
+  paymentProvider   String?  // stripe | payu
+  externalPaymentId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }

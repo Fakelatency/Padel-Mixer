@@ -82,17 +82,45 @@ model Club {
   paymentsEnabled Boolean  @default(false)
   bookingsEnabled Boolean  @default(false)
   paymentProvider String?  // "stripe" | "payu"
-  stripeAccountId String?
-  payuPosId       String?
+  stripeAccountId       String?
+  payuPosId             String?
+
+  // ─── WhatsApp / Padlebot Config ───────────────
+  whatsappEnabled       Boolean  @default(false)
+  whatsappProvider      String   @default("meta_cloud") // "meta_cloud" | "twilio" | "webhook"
+  whatsappOwnerPhone    String?
+  whatsappPhoneNumberId String?  // optional custom Phone Number ID (Dedicated)
+  whatsappAccessToken   String?  // optional custom token (Dedicated)
+  whatsappWebhookUrl    String?  // optional webhook URL (e.g. n8n / Make)
+  notifyOnBooking       Boolean  @default(true)
+  notifyOnEventReg      Boolean  @default(true)
+  notifyOnPayment       Boolean  @default(true)
+  notifyDailySummary    Boolean  @default(false)
+  dailySummaryHour      Int      @default(8)
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  members     ClubMember[]
-  tournaments tournament[]
-  photos      Photo[]
-  events      ClubEvent[]
-  leagues     League[]
-  courts      Court[]
+  members         ClubMember[]
+  tournaments     tournament[]
+  photos          Photo[]
+  events          ClubEvent[]
+  leagues         League[]
+  courts          Court[]
+  notifications   NotificationLog[]
+}
+
+model NotificationLog {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  channel   String   @default("whatsapp") // "whatsapp" | "email"
+  eventType String   // "booking" | "event_reg" | "payment" | "daily_summary" | "command_reply" | "test"
+  recipient String
+  message   String
+  status    String   @default("queued") // "sent" | "simulated" | "failed"
+  error     String?
+  createdAt DateTime @default(now())
 }
 
 model ClubMember {

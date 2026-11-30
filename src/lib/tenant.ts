@@ -89,7 +89,7 @@ export async function resolveTenant(explicitSlug?: string | null): Promise<Activ
 /**
  * Ensures a default Club record exists in DB (useful for first-run in Single-Tenant or SaaS seeding).
  */
-export async function ensureDefaultClub(slug?: string) {
+export async function ensureDefaultClub(slug?: string | null) {
     const targetSlug = slug || process.env.DEFAULT_CLUB_SLUG || 'baza-padel-club';
     return prisma.club.upsert({
         where: { slug: targetSlug },

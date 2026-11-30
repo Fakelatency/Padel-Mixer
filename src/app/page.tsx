@@ -131,6 +131,10 @@ export default function HomePage() {
             <Link href="/gallery" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
               {t.gallery}
             </Link>
+            <span className="text-navy-600">•</span>
+            <Link href="/admin" className="text-sm text-navy-400 hover:text-gold-400 transition-colors font-medium">
+              Panel Admina
+            </Link>
           </div>
         </div>
 

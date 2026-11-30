@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensureDefaultClub, resolveTenant } from '@/lib/tenant';
+import { sendClubWhatsappNotification } from '@/lib/integrations/whatsapp';
 
 export async function GET(req: NextRequest) {
     try {
@@ -99,6 +100,12 @@ export async function POST(req: NextRequest) {
                 paymentStatus: body.payOnline ? 'unpaid' : 'paid_club',
             },
         });
+
+        await sendClubWhatsappNotification(
+            club.id,
+            'booking',
+            `🎾 Nowa rezerwacja: ${court.name}, ${startsAt.toLocaleDateString('pl-PL')} ${startsAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })} — ${body.playerName} (${pricePln} zł).`
+        ).catch(() => {});
 
         return NextResponse.json({ booking }, { status: 201 });
     } catch (error) {

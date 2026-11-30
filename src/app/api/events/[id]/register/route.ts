@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { sendClubWhatsappNotification } from '@/lib/integrations/whatsapp';
 
 export async function POST(
     req: NextRequest,
@@ -45,6 +46,12 @@ export async function POST(
                 data: { status: 'full' },
             });
         }
+
+        await sendClubWhatsappNotification(
+            event.clubId,
+            'event_reg',
+            `📅 Nowy zapis na „${event.title}”: ${body.playerName} (${isFull ? 'lista rezerwowa' : 'potwierdzony'}, ${event.registrations.length + 1}/${event.maxParticipants}).`
+        ).catch(() => {});
 
         return NextResponse.json({ registration, waitlisted: isFull }, { status: 201 });
     } catch (error) {

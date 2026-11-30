@@ -2,6 +2,7 @@ import { auth } from './auth';
 import { headers } from 'next/headers';
 import { prisma } from './prisma';
 import { NextResponse } from 'next/server';
+import { ensureDefaultClub } from './tenant';
 
 /**
  * Get the current authenticated user from the request headers.
@@ -52,4 +53,30 @@ export async function requireAdmin(): Promise<
     }
 
     return { user };
+}
+
+/**
+ * Guard for Multi-Tenant SaaS Club Admin / Owner.
+ * Authorizes global admins OR users with ClubMember.role in ('owner', 'admin') for the active club.
+ */
+export async function requireClubAdmin(clubSlug?: string | null) {
+    const user = await getAuthUserWithRole();
+    if (!user) {
+        return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    }
+
+    const club = await ensureDefaultClub(clubSlug);
+    if (user.role === 'admin') {
+        return { user, club, clubRole: 'owner' as const };
+    }
+
+    const membership = await prisma.clubMember.findUnique({
+        where: { clubId_userId: { clubId: club.id, userId: user.id } },
+    });
+
+    if (!membership || !['owner', 'admin'].includes(membership.role)) {
+        return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+    }
+
+    return { user, club, clubRole: membership.role };
 }
